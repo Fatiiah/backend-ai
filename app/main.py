@@ -1,7 +1,9 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 from app.router import chat, flashcards, quiz, summary
+from sqlalchemy.orm import Session
+from app.database import get_db
 
 
 app = FastAPI(
@@ -29,7 +31,11 @@ def health():
         "message" : "API is running",
         "timestamp" : datetime.now(timezone.utc).isoformat(),
         "version" : "1.0.0"
-    }    
+    }  
+
+@app.get('/db-test')
+def db_test(db: Session = Depends(get_db)):
+    return {"database": "connected"}
 
 class SummarizeRequest(BaseModel):
     text: str = Field(..., min_length=20, max_length=5000)
