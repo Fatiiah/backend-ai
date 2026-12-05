@@ -8,7 +8,7 @@ class Message(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     conversation_id = Column(Integer, ForeignKey(
-        "conversation.id"), nullable=False)
+        "conversations.id"), nullable=False)
     role = Column(String, nullable=False)
     content = Column(Text, nullable=False)
     tokens_used = Column(Integer, default=0)

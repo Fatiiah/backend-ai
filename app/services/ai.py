@@ -14,28 +14,81 @@ SYSTEM_PROMPT = """
     You are a helpful assistant that provides concise and accurate answers to user queries. 
     Explain concepts clearly and use examples when useful. If the question is ambiguos, ask for clarification.
 """
+ROLE_MAP = {
+    "user": "user",
+    "assistant": "assistant",
+    "model": "model",
+    }
 
+def _build_contents(user_message: str, history: list[dict] | None) -> list[types.Content]:
+    contents: list[types.Content] = []
+    if history:
+        for msg in history:
+            role = ROLE_MAP.get(msg.get("role", ""), "user")
+            text = msg.get("content", "")
+            contents.append(\
+                types.Content(
+                    role=role,
+                    parts=[types.Part.from_text(text=text)],
+                )
+            )
+    contents.append(
+        types.Content(
+            role="user",
+            parts=[types.Part.from_text(text=user_message)],
+        )
+    )
+    return contents
 
-def llm_client(user_message: str):
+def _run_generation(user_message: str, history: list[dict] | None) -> dict:
+    model_name = "gemini-3.5-flash-lite"
     try:
         client = genai.Client(api_key=api_key)
-        interation = client.interactions.create(
-            model="gemini-3.5-flash-lite",
-            input=user_message,
-            system_instruction=SYSTEM_PROMPT
+        contents = _build_contents(user_message, history)
+        response = client.models.generate_content(
+            model=model_name,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+            ),
         )
-        return {
-            "answer": interation.output_text,
-            "model": "gemini-3.5-flash-lite",
-            "token_used" : 0,
+        tokens_used = (
+            response.usage_metadata.total_token_count
+            if response.usage_metadata and response.usage_metadata.total_token_count
+            else 0
+        )
+        return{
+            "answer": response.text or "",
+            "model": model_name,
+            "tokens_used": tokens_used,
         }
-
-    except errors.ClientError as e :
+    except errors.ClientError as e:
         if e.code in (400, 401, 403):
-            return {
-                "answer": "Invalid API key. Please check the backend configuration.",
+            return{
+                "answer": "Invalid API key. Please check the backend configuration",
                 "model": "error",
-                "tokens_user": 0,
+                "tokens_used": 0,
             }
+        raise
+           
+        
+def llm_client(user_message: str, history: list[dict] | None = None) -> dict:
+    return _run_generation(user_message, history)
+
+
+def generate_conversation_title(first_message: str) -> str:
+    try:
+        client = genai.Client(api_key=api_key)
+        prompt = f"Generate a 3-5 word title for a conversation based on the following message: '{first_message}'"
+        interaction = client.interactions.create(
+            model="gemini-3.5-flash-lite",
+            input=prompt,
+            system_instruction="You are a helpful assistant that generates concise conversation titles based on user messages."
+        )
+        return interaction.output_text.strip()
+
+    except errors.ClientError as e:
+        if e.code in (400, 401, 403):
+            return "Invalid API key. Please check the backend configuration."
         raise
     

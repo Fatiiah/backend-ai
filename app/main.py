@@ -4,6 +4,9 @@ from pydantic import BaseModel, Field
 from app.router import chat, flashcards, quiz, summary
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.router.auth import register, login
+from app.router.conversation import conversations
+from app.database import Base, engine
 
 
 app = FastAPI(
@@ -12,10 +15,15 @@ app = FastAPI(
     version="1.0.0",
 )
 
+Base.metadata.create_all(bind=engine)
+
 app.include_router(chat.router)
 app.include_router(quiz.router)
 app.include_router(flashcards.router)
 app.include_router(summary.router)
+app.include_router(register.router)
+app.include_router(login.router)
+app.include_router(conversations.router)
 
 @app.get("/")
 def root():
